@@ -770,6 +770,7 @@ class SyncEngine {
       // Get existing paths to avoid collisions
       const existingPaths = new Set<string>(Object.keys(this.state?.pathIndex || {}));
 
+      console.log(`pullPage: Computing path for page ${page.title} (${page.id}) with ancestors [${ancestorIds.join(", ")}]`);
       const computed = computeFilePath(pageInfo, ancestorTitles, {
         existingPaths,
         rootAncestorId: this.homePageId,
@@ -909,10 +910,11 @@ class SyncEngine {
       };
 
       const existingPaths = new Set<string>(Object.keys(this.state?.pathIndex || {}));
+      console.log(`pullFolder: Computing path for folder ${folder.title} (${folder.id}) with ancestors [${ancestorIds.join(", ")}]`);
       const computed = computeFilePath(folderInfo, ancestorTitles, {
         existingPaths,
         rootAncestorId: this.homePageId,
-      });
+      });      
 
       let filePath = join(this.opts.dir, computed.relativePath);
 

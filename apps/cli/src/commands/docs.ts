@@ -823,6 +823,8 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
     }
   }
 
+  console.log(`${JSON.stringify(Array.from(existingPaths))}`)
+
   // Compute nested paths
   const pathMap = buildPathMap(hierarchyPages, {
     existingPaths,
@@ -959,6 +961,10 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
               const localData = await readFile(attachmentPath);
               const localHash = hashContent(localData.toString("base64"));
 
+              //console.log(`Attachment hash: ${JSON.stringify(existingAttState)}`);
+
+              //console.log(`Attachment ${attachment.filename} - localHash: ${localHash}, remoteHash: ${remoteHash}, baseHash: ${existingAttState.baseHash}`);
+
               const syncState = computeAttachmentSyncState(
                 localHash,
                 remoteHash,
@@ -991,6 +997,7 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
             await writeFile(attachmentPath, data);
             attachmentsPulled++;
           } catch (err) {
+            //console.error(`Error downloading attachment ${attachment.filename}:`, err);
             if (!opts.json) {
               output(`Warning: Could not download attachment ${attachment.filename}`, opts);
             }
@@ -1285,6 +1292,7 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
           contentStatus: "current",
           versionCount: detail.version,
         });
+        console.log(`Upserting page record for ${detail.title} (${detail.id}) with path ${computed.relativePath}`);
         await adapter.upsertPage(pageRecord);
       }
 

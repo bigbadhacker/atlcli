@@ -38,6 +38,7 @@ export type { JiraTransition, JiraSprint, JiraWorklog, JiraEpic, JiraField, Jira
 export class JiraClient {
   private baseUrl: string;
   private authHeader: string;
+  private cookies: string;
   private maxRetries = 3;
   private baseDelayMs = 1000;
   private isCloud: boolean;
@@ -111,15 +112,21 @@ export class JiraClient {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-      const res = await fetch(url.toString(), {
-        method,
-        headers: {
-          Authorization: this.authHeader,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: options.body ? JSON.stringify(options.body) : undefined,
-      });
+      let res = {} as Response;
+      try {
+        //console.debug(`Attempt ${attempt + 1} for ${method} ${url} with this.authHeader: ${this.authHeader}`);
+        res = await fetch(url.toString(), {
+          method,
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
+          },
+          body: options.body ? JSON.stringify(options.body) : undefined,
+        });
+      } catch (err) {
+        //console.error("Network error during Jira API request:", err);
+      }
 
       // Handle rate limiting (429)
       if (res.status === 429) {

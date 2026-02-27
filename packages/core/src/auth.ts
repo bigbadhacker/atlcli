@@ -37,6 +37,9 @@ export function resolveToken(profile: Profile): string | null {
   if (profile.auth.type === "apiToken" && profile.auth.token) {
     return profile.auth.token;
   }
+  if (profile.auth.type === "jsession" && profile.auth.jsession) {
+    return profile.auth.jsession;
+  }
 
   return null;
 }
@@ -49,6 +52,7 @@ export function resolveToken(profile: Profile): string | null {
  * @throws Error if no token is found
  */
 export function buildAuthHeader(profile: Profile): string {
+  //console.log("Building auth header for profile:", profile);
   const token = resolveToken(profile);
   if (!token) {
     throw new Error(
@@ -59,6 +63,10 @@ export function buildAuthHeader(profile: Profile): string {
 
   if (profile.auth.type === "bearer") {
     return `Bearer ${token}`;
+  }
+
+  if (profile.auth.type === "jsession") {
+    return `JSESSIONID=${token}`;
   }
 
   // Basic auth for Cloud (apiToken type)

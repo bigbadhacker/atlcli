@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import os from "node:os";
 
-export type AuthType = "apiToken" | "bearer" | "oauth";
+export type AuthType = "apiToken" | "bearer" | "oauth" | "jsession";
 
 export type AuthConfig = {
   type: AuthType;
@@ -15,6 +15,7 @@ export type AuthConfig = {
   username?: string; // For keychain lookup
   // OAuth (future)
   clientId?: string;
+  jsession?: string; // For JSESSIONID auth (legacy, Server/Data Center)
 };
 
 export type Profile = {

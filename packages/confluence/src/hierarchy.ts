@@ -141,6 +141,10 @@ export function computeFilePath(
   let relativePath = directory ? `${directory}/${filename}` : filename;
   let counter = 2;
 
+  if (existingPaths.has(relativePath)) {
+    console.log(`${existingPaths.size} Conflict detected for path ${relativePath}, generating unique filename...`);
+  }
+
   while (existingPaths.has(relativePath)) {
     if (isIndex) {
       // For index files, modify the directory instead
@@ -346,7 +350,10 @@ export function buildPathMap(
   const pathMap = new Map<string, ComputedPath>();
   const usedPaths = new Set(existingPaths);
 
+  console.log(`usedPaths at start of buildPathMap: ${JSON.stringify(Array.from(usedPaths))}`);
+
   for (const page of sorted) {
+    console.log(`buildPathMap: Computing path for page ${page.title} (${page.id}) with ancestors [${page.ancestors.join(", ")}]`);
     const computed = computeFilePath(page, titleMap, {
       existingPaths: usedPaths,
       rootAncestorId,

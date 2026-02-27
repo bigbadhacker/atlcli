@@ -145,7 +145,7 @@ export class ConfluenceClient {
       body?: unknown;
     } = {}
   ): Promise<unknown> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/api${path}`);
+    const url = new URL(`${this.baseUrl}/rest/api${path}`);
     if (options.query) {
       for (const [key, value] of Object.entries(options.query)) {
         if (value === undefined) continue;
@@ -165,9 +165,9 @@ export class ConfluenceClient {
       url: url.toString(),
       path,
       headers: redactSensitive({
-        Authorization: this.authHeader,
         Accept: "application/json",
         "Content-Type": "application/json",
+        Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
       }),
       body: options.body ? redactSensitive(options.body) : undefined,
     });
@@ -175,15 +175,21 @@ export class ConfluenceClient {
     let lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-      const res = await fetch(url.toString(), {
-        method,
-        headers: {
-          Authorization: this.authHeader,
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: options.body ? JSON.stringify(options.body) : undefined,
-      });
+      let res = {} as Response;
+      try {
+        //console.debug(`Attempt ${attempt + 1} for ${method} ${url} with this.authHeader: ${this.authHeader}`);
+        res = await fetch(url.toString(), {
+          method,
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
+          },
+          body: options.body ? JSON.stringify(options.body) : undefined,
+        });
+      } catch (err) {
+        //console.error("Network error during Confluence API request:", err);
+      }
 
       // Handle rate limiting (429)
       if (res.status === 429) {
@@ -284,9 +290,9 @@ export class ConfluenceClient {
       url: url.toString(),
       path,
       headers: redactSensitive({
-        Authorization: this.authHeader,
         Accept: "application/json",
         "Content-Type": "application/json",
+        Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
       }),
       body: options.body ? redactSensitive(options.body) : undefined,
     });
@@ -297,9 +303,9 @@ export class ConfluenceClient {
       const res = await fetch(url.toString(), {
         method,
         headers: {
-          Authorization: this.authHeader,
           Accept: "application/json",
           "Content-Type": "application/json",
+          Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
         },
         body: options.body ? JSON.stringify(options.body) : undefined,
       });
@@ -914,7 +920,7 @@ export class ConfluenceClient {
           type: item.type === "folder" ? "folder" : item.type === "page" ? "page" : item.type,
           spaceId: item.spaceId,
           parentId: pageId,
-          url: item._links?.webui ? `${this.baseUrl}/wiki${item._links.webui}` : undefined,
+          url: item._links?.webui ? `${this.baseUrl}${item._links.webui}` : undefined,
         });
       }
 
@@ -1411,7 +1417,7 @@ export class ConfluenceClient {
     path: string,
     formData: FormData
   ): Promise<any> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/api${path}`);
+    const url = new URL(`${this.baseUrl}/rest/api${path}`);
 
     const logger = getLogger();
     const requestId = generateRequestId();
@@ -1424,9 +1430,9 @@ export class ConfluenceClient {
       url: url.toString(),
       path,
       headers: redactSensitive({
-        Authorization: this.authHeader,
         Accept: "application/json",
         "X-Atlassian-Token": "nocheck",
+        Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
       }),
       body: "[multipart/form-data]",
     });
@@ -1437,10 +1443,10 @@ export class ConfluenceClient {
       const res = await fetch(url.toString(), {
         method: "POST",
         headers: {
-          Authorization: this.authHeader,
           Accept: "application/json",
           "X-Atlassian-Token": "nocheck",
           // Note: Do NOT set Content-Type - fetch will set it with boundary
+          Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
         },
         body: formData,
       });
@@ -1514,7 +1520,9 @@ export class ConfluenceClient {
    * Request helper for binary downloads.
    */
   private async requestBinary(downloadPath: string): Promise<Buffer> {
-    const url = new URL(`${this.baseUrl}/wiki${downloadPath}`);
+    const url = new URL(`${this.baseUrl}${downloadPath}`);
+
+    //console.log(`Downloading attachment from ${url.toString()}`);
 
     const logger = getLogger();
     const requestId = generateRequestId();
@@ -1527,7 +1535,7 @@ export class ConfluenceClient {
       url: url.toString(),
       path: downloadPath,
       headers: redactSensitive({
-        Authorization: this.authHeader,
+        Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
       }),
     });
 
@@ -1537,7 +1545,7 @@ export class ConfluenceClient {
       const res = await fetch(url.toString(), {
         method: "GET",
         headers: {
-          Authorization: this.authHeader,
+          Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
         },
       });
 
@@ -1715,7 +1723,7 @@ export class ConfluenceClient {
       body?: unknown;
     } = {}
   ): Promise<unknown> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/webhooks/1.0${path}`);
+    const url = new URL(`${this.baseUrl}/rest/webhooks/1.0${path}`);
 
     let lastError: Error | null = null;
 
@@ -1723,9 +1731,9 @@ export class ConfluenceClient {
       const res = await fetch(url.toString(), {
         method: options.method ?? "GET",
         headers: {
-          Authorization: this.authHeader,
           Accept: "application/json",
           "Content-Type": "application/json",
+          Cookie: `JSESSIONID=${this.authHeader.split("=")[1]};`,
         },
         body: options.body ? JSON.stringify(options.body) : undefined,
       });
@@ -2301,7 +2309,7 @@ export class ConfluenceClient {
       title: data.title,
       spaceId: data.spaceId,
       parentId: data.parentId ?? null,
-      url: data._links?.webui ? `${this.baseUrl}/wiki${data._links.webui}` : undefined,
+      url: data._links?.webui ? `${this.baseUrl}${data._links.webui}` : undefined,
       createdAt: data.createdAt,
     };
   }
@@ -2379,7 +2387,7 @@ export class ConfluenceClient {
           type: item.type === "folder" ? "folder" : "page",
           spaceId: item.spaceId,
           parentId: folderId,
-          url: item._links?.webui ? `${this.baseUrl}/wiki${item._links.webui}` : undefined,
+          url: item._links?.webui ? `${this.baseUrl}${item._links.webui}` : undefined,
         });
       }
 
@@ -2463,7 +2471,7 @@ export class ConfluenceClient {
       title: data.title,
       spaceId: data.spaceId,
       parentId: data.parentId ?? null,
-      url: data._links?.webui ? `${this.baseUrl}/wiki${data._links.webui}` : undefined,
+      url: data._links?.webui ? `${this.baseUrl}${data._links.webui}` : undefined,
       createdAt: data.createdAt,
     };
   }
