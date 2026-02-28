@@ -1,7 +1,7 @@
 import { describe, test, expect, mock, afterEach } from "bun:test";
 import { ConfluenceClient } from "./client.js";
 
-// Mock profile for testing
+// Mock profile for testing (Cloud — has cloudId)
 const mockProfile = {
   name: "test",
   baseUrl: "https://test.atlassian.net",
@@ -9,6 +9,17 @@ const mockProfile = {
     type: "apiToken" as const,
     email: "test@example.com",
     token: "test-token",
+  },
+  cloudId: "test-cloud-id",
+};
+
+// Mock profile for Data Center/Server (no cloudId)
+const mockDcProfile = {
+  name: "test-dc",
+  baseUrl: "https://confluence.example.com",
+  auth: {
+    type: "bearer" as const,
+    pat: "test-pat",
   },
 };
 
@@ -878,6 +889,123 @@ describe("ConfluenceClient", () => {
       expect(capturedBody.key).toBe("editor");
       expect(capturedBody.value).toBe("v2");
       expect(capturedBody.version.number).toBe(2);
+    });
+  });
+
+  describe("Cloud vs Data Center URL paths", () => {
+    test("Cloud profile uses /wiki/rest/api in URL", async () => {
+      let capturedUrl = "";
+
+      globalThis.fetch = mock((url: string) => {
+        capturedUrl = url;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "123",
+              title: "Test",
+              body: { storage: { value: "<p>content</p>" } },
+              version: { number: 1 },
+              space: { key: "TEST" },
+            }),
+            { status: 200 }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockProfile);
+      await client.getPage("123");
+
+      expect(capturedUrl).toContain("/wiki/rest/api/content/123");
+    });
+
+    test("Data Center profile uses /wiki/api (no /rest) in URL", async () => {
+      let capturedUrl = "";
+
+      globalThis.fetch = mock((url: string) => {
+        capturedUrl = url;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "123",
+              title: "Test",
+              body: { storage: { value: "<p>content</p>" } },
+              version: { number: 1 },
+              space: { key: "TEST" },
+            }),
+            { status: 200 }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockDcProfile);
+      await client.getPage("123");
+
+      expect(capturedUrl).toContain("/wiki/api/content/123");
+      expect(capturedUrl).not.toContain("/rest/");
+    });
+
+    test("Data Center profile uses correct base URL", async () => {
+      let capturedUrl = "";
+
+      globalThis.fetch = mock((url: string) => {
+        capturedUrl = url;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "123",
+              title: "Test",
+              body: { storage: { value: "<p>content</p>" } },
+              version: { number: 1 },
+              space: { key: "TEST" },
+            }),
+            { status: 200 }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockDcProfile);
+      await client.getPage("123");
+
+      expect(capturedUrl).toStartWith("https://confluence.example.com/wiki/api/");
+    });
+
+    test("Cloud profile search uses /wiki/rest/api", async () => {
+      let capturedUrl = "";
+
+      globalThis.fetch = mock((url: string) => {
+        capturedUrl = url;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ results: [] }),
+            { status: 200 }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockProfile);
+      await client.searchPages("space=TEST");
+
+      expect(capturedUrl).toContain("/wiki/rest/api/content/search");
+    });
+
+    test("Data Center profile search uses /wiki/api (no /rest)", async () => {
+      let capturedUrl = "";
+
+      globalThis.fetch = mock((url: string) => {
+        capturedUrl = url;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ results: [] }),
+            { status: 200 }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockDcProfile);
+      await client.searchPages("space=TEST");
+
+      expect(capturedUrl).toContain("/wiki/api/content/search");
+      expect(capturedUrl).not.toContain("/rest/");
     });
   });
 });

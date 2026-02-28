@@ -119,14 +119,26 @@ export class ConfluenceClient {
   private maxRetries = 3;
   private baseDelayMs = 1000;
   private tlsOptions: TlsOptions | undefined;
+  private isCloud: boolean;
 
   constructor(profile: Profile) {
     this.baseUrl = profile.baseUrl.replace(/\/+$/, "");
+    this.isCloud = !!profile.cloudId;
     if (profile.auth.type === "oauth") {
       throw new Error("OAuth is not implemented yet. Use API token or bearer auth.");
     }
     this.authHeader = buildAuthHeader(profile);
     this.tlsOptions = buildTlsOptions(profile);
+  }
+
+  /** REST API v1 base path: Cloud uses /rest, DC/Server does not */
+  private get restApiPath(): string {
+    return this.isCloud ? "/wiki/rest/api" : "/rest/api";
+  }
+
+  /** Webhook API base path: Cloud uses /rest, DC/Server does not */
+  private get webhookApiPath(): string {
+    return this.isCloud ? "/wiki/rest/webhooks/1.0" : "/wiki/webhooks/1.0";
   }
 
   /** Get the Confluence instance base URL */
@@ -153,7 +165,7 @@ export class ConfluenceClient {
       body?: unknown;
     } = {}
   ): Promise<unknown> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/api${path}`);
+    const url = new URL(`${this.baseUrl}${this.restApiPath}${path}`);
     if (options.query) {
       for (const [key, value] of Object.entries(options.query)) {
         if (value === undefined) continue;
@@ -1419,7 +1431,7 @@ export class ConfluenceClient {
     path: string,
     formData: FormData
   ): Promise<any> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/api${path}`);
+    const url = new URL(`${this.baseUrl}${this.restApiPath}${path}`);
 
     const logger = getLogger();
     const requestId = generateRequestId();
@@ -1723,7 +1735,7 @@ export class ConfluenceClient {
       body?: unknown;
     } = {}
   ): Promise<unknown> {
-    const url = new URL(`${this.baseUrl}/wiki/rest/webhooks/1.0${path}`);
+    const url = new URL(`${this.baseUrl}${this.webhookApiPath}${path}`);
 
     let lastError: Error | null = null;
 
