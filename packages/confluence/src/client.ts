@@ -129,14 +129,24 @@ export class ConfluenceClient {
     this.authHeader = buildAuthHeader(profile);
   }
 
-  /** REST API v1 base path: Cloud uses /rest, DC/Server does not */
-  private get restApiPath(): string {
-    return this.isCloud ? "/wiki/rest/api" : "/rest/api";
+  /** Cloud uses /wiki context path; DC/Server does not */
+  private get wikiPrefix(): string {
+    return this.isCloud ? "/wiki" : "";
   }
 
-  /** Webhook API base path: Cloud uses /rest, DC/Server does not */
+  /** REST API v1 base path: Cloud uses /wiki/rest/api, DC/Server uses /rest/api */
+  private get restApiPath(): string {
+    return `${this.wikiPrefix}/rest/api`;
+  }
+
+  /** v2 API base path: Cloud uses /wiki/api/v2, DC/Server uses /api/v2 */
+  private get v2ApiPath(): string {
+    return `${this.wikiPrefix}/api/v2`;
+  }
+
+  /** Webhook API base path: Cloud uses /wiki/rest/webhooks/1.0, DC/Server uses /rest/webhooks/1.0 */
   private get webhookApiPath(): string {
-    return this.isCloud ? "/wiki/rest/webhooks/1.0" : "/wiki/webhooks/1.0";
+    return `${this.wikiPrefix}/rest/webhooks/1.0`;
   }
 
   /** Get the Confluence instance base URL */
@@ -266,7 +276,7 @@ export class ConfluenceClient {
 
   /**
    * Request helper for v2 API endpoints.
-   * v2 API uses /wiki/api/v2 instead of /wiki/rest/api
+   * v2 API uses /api/v2 instead of /rest/api
    */
   private async requestV2(
     path: string,
@@ -276,7 +286,7 @@ export class ConfluenceClient {
       body?: unknown;
     } = {}
   ): Promise<unknown> {
-    const url = new URL(`${this.baseUrl}/wiki/api/v2${path}`);
+    const url = new URL(`${this.baseUrl}${this.v2ApiPath}${path}`);
     if (options.query) {
       for (const [key, value] of Object.entries(options.query)) {
         if (value === undefined) continue;
@@ -1526,7 +1536,7 @@ export class ConfluenceClient {
    * Request helper for binary downloads.
    */
   private async requestBinary(downloadPath: string): Promise<Buffer> {
-    const url = new URL(`${this.baseUrl}/wiki${downloadPath}`);
+    const url = new URL(`${this.baseUrl}${this.wikiPrefix}${downloadPath}`);
 
     const logger = getLogger();
     const requestId = generateRequestId();
