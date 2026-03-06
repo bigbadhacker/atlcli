@@ -767,8 +767,13 @@ class SyncEngine {
         ancestors: ancestorIds,
       };
 
-      // Get existing paths to avoid collisions
-      const existingPaths = new Set<string>(Object.keys(this.state?.pathIndex || {}));
+      // Get existing paths to avoid collisions, excluding this page's own path so
+      // that re-pulling the same page doesn't trigger the dedup logic ("-2" suffix).
+      const existingPaths = new Set<string>(
+        Object.entries(this.state?.pathIndex || {})
+          .filter(([, id]) => id !== pageId)
+          .map(([path]) => path)
+      );
 
       const computed = computeFilePath(pageInfo, ancestorTitles, {
         existingPaths,
@@ -908,7 +913,12 @@ class SyncEngine {
         contentType: "folder",
       };
 
-      const existingPaths = new Set<string>(Object.keys(this.state?.pathIndex || {}));
+      // Exclude this folder's own path so re-pulling doesn't trigger the dedup logic.
+      const existingPaths = new Set<string>(
+        Object.entries(this.state?.pathIndex || {})
+          .filter(([, id]) => id !== folderId)
+          .map(([path]) => path)
+      );
       const computed = computeFilePath(folderInfo, ancestorTitles, {
         existingPaths,
         rootAncestorId: this.homePageId,

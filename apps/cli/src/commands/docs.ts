@@ -824,8 +824,18 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
   }
 
   // Compute nested paths
+  // Exclude paths belonging to pages in this batch from existingPaths so that
+  // re-pulling the same pages doesn't trigger the dedup logic and produce "-2" suffixes.
+  const batchPageIds = new Set(hierarchyPages.map((p) => p.id));
+  const existingPathsForBatch = state
+    ? new Set(
+        Object.entries(state.pathIndex)
+          .filter(([, id]) => !batchPageIds.has(id))
+          .map(([path]) => path)
+      )
+    : new Set<string>();
   const pathMap = buildPathMap(hierarchyPages, {
-    existingPaths,
+    existingPaths: existingPathsForBatch,
     rootAncestorId: homePageId,
   });
 
