@@ -263,6 +263,39 @@ describe("hierarchy utilities", () => {
 
       expect(pathMap.get("100")?.relativePath).toBe("test-2.md");
     });
+
+    test("does not add -2 suffix when re-pulling pages whose paths are in existingPaths", () => {
+      // Simulates the second run of `wiki docs pull`: the state already contains
+      // the paths from the first run (pathIndex), so they appear in existingPaths.
+      // The bug was that buildPathMap would see its own path as a collision and
+      // generate a "-2" suffix on every even-numbered run.
+      const pages: PageHierarchyInfo[] = [
+        { id: "100", title: "My Page", parentId: null, ancestors: [], hasChildren: true },
+        { id: "101", title: "Child", parentId: "100", ancestors: ["100"], hasChildren: false },
+      ];
+
+      // Simulate state from first run: pathIndex maps path → pageId
+      const pathIndexFromState: Record<string, string> = {
+        "my-page/index.md": "100",
+        "my-page/child.md": "101",
+      };
+
+      // This is what docs.ts did wrong: passes ALL state paths as existingPaths
+      const allExistingPaths = new Set(Object.keys(pathIndexFromState));
+      const badPathMap = buildPathMap(pages, { existingPaths: allExistingPaths });
+      expect(badPathMap.get("100")?.relativePath).toBe("my-page-2/index.md"); // this was the bug
+
+      // Correct fix: exclude paths belonging to pages in this batch
+      const batchPageIds = new Set(pages.map((p) => p.id));
+      const filteredPaths = new Set(
+        Object.entries(pathIndexFromState)
+          .filter(([, id]) => !batchPageIds.has(id))
+          .map(([path]) => path)
+      );
+      const goodPathMap = buildPathMap(pages, { existingPaths: filteredPaths });
+      expect(goodPathMap.get("100")?.relativePath).toBe("my-page/index.md");
+      expect(goodPathMap.get("101")?.relativePath).toBe("my-page/child.md");
+    });
   });
 
   describe("moveFile", () => {
