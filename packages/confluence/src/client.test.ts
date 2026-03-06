@@ -918,7 +918,7 @@ describe("ConfluenceClient", () => {
       expect(capturedUrl).toContain("/wiki/rest/api/content/123");
     });
 
-    test("Data Center profile uses /wiki/api (no /rest) in URL", async () => {
+    test("Data Center profile uses /rest/api (no /wiki) in URL", async () => {
       let capturedUrl = "";
 
       globalThis.fetch = mock((url: string) => {
@@ -940,8 +940,8 @@ describe("ConfluenceClient", () => {
       const client = new ConfluenceClient(mockDcProfile);
       await client.getPage("123");
 
-      expect(capturedUrl).toContain("/wiki/api/content/123");
-      expect(capturedUrl).not.toContain("/rest/");
+      expect(capturedUrl).toContain("/rest/api/content/123");
+      expect(capturedUrl).not.toContain("/wiki/");
     });
 
     test("Data Center profile uses correct base URL", async () => {
@@ -966,7 +966,7 @@ describe("ConfluenceClient", () => {
       const client = new ConfluenceClient(mockDcProfile);
       await client.getPage("123");
 
-      expect(capturedUrl).toStartWith("https://confluence.example.com/wiki/api/");
+      expect(capturedUrl).toStartWith("https://confluence.example.com/rest/api/");
     });
 
     test("Cloud profile search uses /wiki/rest/api", async () => {
@@ -988,7 +988,7 @@ describe("ConfluenceClient", () => {
       expect(capturedUrl).toContain("/wiki/rest/api/content/search");
     });
 
-    test("Data Center profile search uses /wiki/api (no /rest)", async () => {
+    test("Data Center profile search uses /rest/api (no /wiki)", async () => {
       let capturedUrl = "";
 
       globalThis.fetch = mock((url: string) => {
@@ -1004,8 +1004,8 @@ describe("ConfluenceClient", () => {
       const client = new ConfluenceClient(mockDcProfile);
       await client.searchPages("space=TEST");
 
-      expect(capturedUrl).toContain("/wiki/api/content/search");
-      expect(capturedUrl).not.toContain("/rest/");
+      expect(capturedUrl).toContain("/rest/api/content/search");
+      expect(capturedUrl).not.toContain("/wiki/");
     });
   });
 });
