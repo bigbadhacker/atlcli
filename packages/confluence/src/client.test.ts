@@ -1008,4 +1008,426 @@ describe("ConfluenceClient", () => {
       expect(capturedUrl).not.toContain("/wiki/");
     });
   });
+
+  describe("comments", () => {
+    describe("Cloud (v2 API)", () => {
+      test("getFooterComments uses v2 API for Cloud", async () => {
+        const capturedUrls: string[] = [];
+
+        globalThis.fetch = mock((url: string) => {
+          capturedUrls.push(url);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "c1",
+                    version: { authorId: "user1", createdAt: "2026-01-01T00:00:00Z" },
+                    body: { storage: { value: "<p>A comment</p>" } },
+                    resolutionStatus: "open",
+                  },
+                ],
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockProfile);
+        const comments = await client.getFooterComments("12345");
+
+        expect(capturedUrls[0]).toContain("/wiki/api/v2/pages/12345/footer-comments");
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("c1");
+        expect(comments[0].body).toBe("<p>A comment</p>");
+      });
+
+      test("getInlineComments uses v2 API for Cloud", async () => {
+        const capturedUrls: string[] = [];
+
+        globalThis.fetch = mock((url: string) => {
+          capturedUrls.push(url);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "ic1",
+                    version: { authorId: "user1", createdAt: "2026-01-01T00:00:00Z" },
+                    body: { storage: { value: "<p>Inline comment</p>" } },
+                    resolutionStatus: "open",
+                    inlineCommentProperties: {
+                      textSelection: "selected text",
+                      textSelectionMatchCount: 1,
+                      textSelectionMatchIndex: 0,
+                    },
+                  },
+                ],
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockProfile);
+        const comments = await client.getInlineComments("12345");
+
+        expect(capturedUrls[0]).toContain("/wiki/api/v2/pages/12345/inline-comments");
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("ic1");
+        expect(comments[0].textSelection).toBe("selected text");
+      });
+
+      test("getAllComments fetches both footer and inline for Cloud", async () => {
+        const calls: string[] = [];
+
+        globalThis.fetch = mock((url: string) => {
+          calls.push(url);
+          if (url.includes("footer-comments")) {
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  results: [
+                    {
+                      id: "fc1",
+                      version: { authorId: "user1", createdAt: "2026-01-01T00:00:00Z" },
+                      body: { storage: { value: "<p>Footer</p>" } },
+                    },
+                  ],
+                }),
+                { status: 200 }
+              )
+            );
+          }
+          // inline-comments
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "ic1",
+                    version: { authorId: "user1", createdAt: "2026-01-01T00:00:00Z" },
+                    body: { storage: { value: "<p>Inline</p>" } },
+                    inlineCommentProperties: { textSelection: "text" },
+                  },
+                ],
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockProfile);
+        const result = await client.getAllComments("12345");
+
+        expect(result.pageId).toBe("12345");
+        expect(result.footerComments).toHaveLength(1);
+        expect(result.inlineComments).toHaveLength(1);
+        expect(result.footerComments[0].id).toBe("fc1");
+        expect(result.inlineComments[0].id).toBe("ic1");
+      });
+    });
+
+    describe("Data Center/Server (v1 API)", () => {
+      test("getFooterComments uses v1 REST API for DC/Server", async () => {
+        const capturedUrls: string[] = [];
+
+        globalThis.fetch = mock((url: string) => {
+          capturedUrls.push(url);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "c1",
+                    version: {
+                      by: { displayName: "John Doe", userKey: "john123" },
+                      when: "2026-01-01T00:00:00Z",
+                    },
+                    body: { storage: { value: "<p>A DC comment</p>" } },
+                    extensions: { resolution: { status: "open" } },
+                  },
+                ],
+                size: 1,
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getFooterComments("12345");
+
+        // Should use v1 REST API, not v2
+        expect(capturedUrls[0]).toContain("/rest/api/content/12345/child/comment");
+        expect(capturedUrls[0]).not.toContain("/api/v2/");
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("c1");
+        expect(comments[0].body).toBe("<p>A DC comment</p>");
+        expect(comments[0].author.displayName).toBe("John Doe");
+        expect(comments[0].author.accountId).toBe("john123");
+        expect(comments[0].status).toBe("open");
+      });
+
+      test("getFooterComments parses resolved status for DC/Server", async () => {
+        globalThis.fetch = mock(() => {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "c1",
+                    version: {
+                      by: { displayName: "Jane", userKey: "jane" },
+                      when: "2026-01-01T00:00:00Z",
+                    },
+                    body: { storage: { value: "<p>Resolved</p>" } },
+                    extensions: { resolution: { status: "resolved" } },
+                  },
+                ],
+                size: 1,
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getFooterComments("12345");
+
+        expect(comments[0].status).toBe("resolved");
+      });
+
+      test("getFooterComments fetches replies for DC/Server", async () => {
+        let callCount = 0;
+
+        globalThis.fetch = mock((url: string) => {
+          callCount++;
+          if (callCount === 1) {
+            // First call: top-level comments
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  results: [
+                    {
+                      id: "c1",
+                      version: {
+                        by: { displayName: "Author", userKey: "author1" },
+                        when: "2026-01-01T00:00:00Z",
+                      },
+                      body: { storage: { value: "<p>Parent comment</p>" } },
+                      extensions: {},
+                    },
+                  ],
+                  size: 1,
+                }),
+                { status: 200 }
+              )
+            );
+          }
+          if (callCount === 2) {
+            // Second call: replies to c1
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  results: [
+                    {
+                      id: "c2",
+                      version: {
+                        by: { displayName: "Replier", userKey: "replier1" },
+                        when: "2026-01-02T00:00:00Z",
+                      },
+                      body: { storage: { value: "<p>Reply</p>" } },
+                      extensions: {},
+                    },
+                  ],
+                  size: 1,
+                }),
+                { status: 200 }
+              )
+            );
+          }
+          // Third call: replies to c2 (none)
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ results: [], size: 0 }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getFooterComments("12345");
+
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("c1");
+        expect(comments[0].replies).toHaveLength(1);
+        expect(comments[0].replies[0].id).toBe("c2");
+        expect(comments[0].replies[0].body).toBe("<p>Reply</p>");
+      });
+
+      test("getInlineComments uses v1 comments endpoint with inline location filter for DC/Server", async () => {
+        const capturedUrls: string[] = [];
+
+        globalThis.fetch = mock((url: string) => {
+          capturedUrls.push(url);
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "ic1",
+                    version: {
+                      by: { displayName: "Inline User", userKey: "inline1" },
+                      when: "2026-01-01T00:00:00Z",
+                    },
+                    body: { storage: { value: "<p>Inline DC comment</p>" } },
+                    extensions: {
+                      location: "inline",
+                      inlineProperties: {
+                        textSelection: "selected text",
+                        textSelectionMatchCount: 1,
+                        textSelectionMatchIndex: 0,
+                      },
+                    },
+                  },
+                ],
+                size: 1,
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getInlineComments("12345");
+
+        expect(capturedUrls[0]).toContain("/rest/api/content/12345/child/comment");
+        expect(capturedUrls[0]).toContain("location=inline");
+        expect(capturedUrls[0]).not.toContain("/api/v2/");
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("ic1");
+        expect(comments[0].body).toBe("<p>Inline DC comment</p>");
+        expect(comments[0].textSelection).toBe("selected text");
+        expect(comments[0].author.displayName).toBe("Inline User");
+      });
+
+      test("getAllComments returns footer and inline comments for DC/Server", async () => {
+        globalThis.fetch = mock((url: string) => {
+          const isInline = url.includes("location=inline");
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  isInline
+                    ? {
+                        id: "ic1",
+                        version: {
+                          by: { displayName: "InlineA", userKey: "inlineA" },
+                          when: "2026-01-01T00:00:00Z",
+                        },
+                        body: { storage: { value: "<p>Inline</p>" } },
+                        extensions: {
+                          location: "inline",
+                          inlineProperties: { textSelection: "snippet" },
+                        },
+                      }
+                    : {
+                        id: "c1",
+                        version: {
+                          by: { displayName: "UserA", userKey: "userA" },
+                          when: "2026-01-01T00:00:00Z",
+                        },
+                        body: { storage: { value: "<p>Comment</p>" } },
+                        extensions: {},
+                      },
+                ],
+                size: 1,
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const result = await client.getAllComments("12345");
+
+        expect(result.pageId).toBe("12345");
+        expect(result.footerComments).toHaveLength(1);
+        expect(result.inlineComments).toHaveLength(1);
+        expect(result.footerComments[0].id).toBe("c1");
+        expect(result.inlineComments[0].id).toBe("ic1");
+        expect(result.inlineComments[0].textSelection).toBe("snippet");
+      });
+
+      test("getFooterComments paginates for DC/Server", async () => {
+        let callCount = 0;
+
+        globalThis.fetch = mock((url: string) => {
+          callCount++;
+          if (callCount === 1) {
+            // First page of top-level comments
+            return Promise.resolve(
+              new Response(
+                JSON.stringify({
+                  results: [
+                    {
+                      id: "c1",
+                      version: {
+                        by: { displayName: "User1", userKey: "u1" },
+                        when: "2026-01-01T00:00:00Z",
+                      },
+                      body: { storage: { value: "<p>First</p>" } },
+                      extensions: {},
+                    },
+                  ],
+                  size: 1,
+                }),
+                { status: 200 }
+              )
+            );
+          }
+          // Subsequent calls: replies (empty) or second page (empty)
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({ results: [], size: 0 }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getFooterComments("12345", { limit: 1 });
+
+        expect(comments).toHaveLength(1);
+        expect(comments[0].id).toBe("c1");
+      });
+
+      test("getFooterComments handles missing author gracefully for DC/Server", async () => {
+        globalThis.fetch = mock(() => {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                results: [
+                  {
+                    id: "c1",
+                    version: { when: "2026-01-01T00:00:00Z" },
+                    body: { storage: { value: "<p>No author</p>" } },
+                    extensions: {},
+                  },
+                ],
+                size: 1,
+              }),
+              { status: 200 }
+            )
+          );
+        }) as unknown as typeof fetch;
+
+        const client = new ConfluenceClient(mockDcProfile);
+        const comments = await client.getFooterComments("12345");
+
+        expect(comments[0].author.displayName).toBe("Unknown");
+      });
+    });
+  });
 });

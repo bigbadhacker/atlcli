@@ -2006,17 +2006,22 @@ export class ConfluenceClient {
     };
   }
 
-  // ============ Comments Operations (v2 API) ============
+  // ============ Comments Operations ============
 
   /**
    * Get footer (page-level) comments for a page.
    *
-   * GET /wiki/api/v2/pages/{id}/footer-comments
+   * Cloud: GET /wiki/api/v2/pages/{id}/footer-comments
+   * DC/Server: GET /rest/api/content/{id}/child/comment?expand=body.storage,version,extensions.resolution
    */
   async getFooterComments(
     pageId: string,
     options: { limit?: number } = {}
   ): Promise<FooterComment[]> {
+    if (!this.isCloud) {
+      return this.getFooterCommentsV1(pageId, options);
+    }
+
     const { limit = 100 } = options;
 
     const data = (await this.requestV2(`/pages/${pageId}/footer-comments`, {
@@ -2038,7 +2043,108 @@ export class ConfluenceClient {
   }
 
   /**
-   * Get replies to a footer comment.
+   * Get footer comments via v1 REST API (DC/Server).
+   *
+   * GET /rest/api/content/{id}/child/comment
+   *
+   * On DC/Server, all page-level comments are "comments" (no footer/inline
+   * distinction in v1). This fetches top-level comments and their replies.
+   */
+  private async getFooterCommentsV1(
+    pageId: string,
+    options: { limit?: number } = {}
+  ): Promise<FooterComment[]> {
+    const { limit = 100 } = options;
+    const allComments: FooterComment[] = [];
+    let start = 0;
+
+    // Paginate through all comments
+    while (true) {
+      const data = (await this.request(`/content/${pageId}/child/comment`, {
+        query: {
+          expand: "body.storage,version,extensions.resolution",
+          limit,
+          start,
+          depth: "", // empty = top-level only (default)
+        },
+      })) as any;
+
+      const results = Array.isArray(data.results) ? data.results : [];
+      if (results.length === 0) break;
+
+      for (const item of results) {
+        const comment = this.parseFooterCommentV1(item);
+        // Fetch replies for this comment
+        comment.replies = await this.getCommentRepliesV1(comment.id);
+        allComments.push(comment);
+      }
+
+      // Check if there are more pages
+      const size = data.size ?? results.length;
+      if (size < limit) break;
+      start += size;
+    }
+
+    return allComments;
+  }
+
+  /**
+   * Get replies to a comment via v1 REST API (DC/Server).
+   *
+   * GET /rest/api/content/{commentId}/child/comment
+   */
+  private async getCommentRepliesV1(
+    commentId: string,
+    options: { limit?: number } = {}
+  ): Promise<FooterComment[]> {
+    const { limit = 50 } = options;
+
+    try {
+      const data = (await this.request(`/content/${commentId}/child/comment`, {
+        query: {
+          expand: "body.storage,version,extensions.resolution",
+          limit,
+        },
+      })) as any;
+
+      const results = Array.isArray(data.results) ? data.results : [];
+      const replies: FooterComment[] = [];
+
+      for (const item of results) {
+        const reply = this.parseFooterCommentV1(item);
+        // Recursively fetch nested replies
+        reply.replies = await this.getCommentRepliesV1(reply.id);
+        replies.push(reply);
+      }
+
+      return replies;
+    } catch {
+      // No replies or endpoint not available
+      return [];
+    }
+  }
+
+  /**
+   * Parse a footer comment from v1 REST API response (DC/Server).
+   */
+  private parseFooterCommentV1(item: any): FooterComment {
+    const author = item.version?.by ?? item.history?.createdBy;
+    return {
+      id: item.id,
+      author: {
+        displayName: author?.displayName ?? author?.username ?? "Unknown",
+        accountId: author?.userKey ?? author?.username,
+      },
+      created: item.version?.when ?? item.history?.createdDate ?? "",
+      body: item.body?.storage?.value ?? "",
+      status: item.extensions?.resolution?.status === "resolved" ? "resolved" : "open",
+      parentId: item.ancestors?.[item.ancestors.length - 1]?.id,
+      replies: [],
+    };
+  }
+
+  /**
+   * Get replies to a footer comment (Cloud v2 API).
    *
    * GET /wiki/api/v2/footer-comments/{id}/children
    */
@@ -2067,12 +2173,17 @@ export class ConfluenceClient {
   /**
    * Get inline comments for a page.
    *
-   * GET /wiki/api/v2/pages/{id}/inline-comments
+   * Cloud: GET /wiki/api/v2/pages/{id}/inline-comments
+   * DC/Server: GET /rest/api/content/{id}/child/comment?location=inline
    */
   async getInlineComments(
     pageId: string,
     options: { limit?: number } = {}
   ): Promise<InlineComment[]> {
+    if (!this.isCloud) {
+      return this.getInlineCommentsV1(pageId, options);
+    }
+
     const { limit = 100 } = options;
 
     const data = (await this.requestV2(`/pages/${pageId}/inline-comments`, {
@@ -2094,7 +2205,110 @@ export class ConfluenceClient {
   }
 
   /**
-   * Get replies to an inline comment.
+   * Get inline comments via v1 REST API (DC/Server).
+   *
+   * GET /rest/api/content/{id}/child/comment?location=inline
+   *
+   * DC/Server stores inline comments as comment content entities and exposes
+   * them through the content comments endpoint with a location filter.
+   */
+  private async getInlineCommentsV1(
+    pageId: string,
+    options: { limit?: number } = {}
+  ): Promise<InlineComment[]> {
+    const { limit = 100 } = options;
+    const allComments: InlineComment[] = [];
+    let start = 0;
+
+    while (true) {
+      const data = (await this.request(`/content/${pageId}/child/comment`, {
+        query: {
+          expand: "body.storage,version,extensions.location,extensions.inlineProperties",
+          location: "inline",
+          limit,
+          start,
+          depth: "",
+        },
+      })) as any;
+
+      const results = Array.isArray(data.results) ? data.results : [];
+      if (results.length === 0) break;
+
+      for (const item of results) {
+        const comment = this.parseInlineCommentV1(item);
+        comment.replies = await this.getInlineCommentRepliesV1(comment.id);
+        allComments.push(comment);
+      }
+
+      const size = data.size ?? results.length;
+      if (size < limit) break;
+      start += size;
+    }
+
+    return allComments;
+  }
+
+  /**
+   * Get replies to an inline comment via v1 REST API (DC/Server).
+   *
+   * GET /rest/api/content/{commentId}/child/comment?location=inline
+   */
+  private async getInlineCommentRepliesV1(
+    commentId: string,
+    options: { limit?: number } = {}
+  ): Promise<InlineComment[]> {
+    const { limit = 50 } = options;
+
+    try {
+      const data = (await this.request(`/content/${commentId}/child/comment`, {
+        query: {
+          expand: "body.storage,version,extensions.location,extensions.inlineProperties",
+          location: "inline",
+          limit,
+        },
+      })) as any;
+
+      const results = Array.isArray(data.results) ? data.results : [];
+      const replies: InlineComment[] = [];
+
+      for (const item of results) {
+        const reply = this.parseInlineCommentV1(item);
+        reply.replies = await this.getInlineCommentRepliesV1(reply.id);
+        replies.push(reply);
+      }
+
+      return replies;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Parse an inline comment from v1 REST API response (DC/Server).
+   */
+  private parseInlineCommentV1(item: any): InlineComment {
+    const author = item.version?.by ?? item.history?.createdBy;
+    const props = item.extensions?.inlineProperties ?? item.inlineCommentProperties ?? {};
+
+    return {
+      id: item.id,
+      author: {
+        displayName: author?.displayName ?? author?.username ?? "Unknown",
+        accountId: author?.userKey ?? author?.username,
+      },
+      created: item.version?.when ?? item.history?.createdDate ?? "",
+      body: item.body?.storage?.value ?? "",
+      status: item.extensions?.resolution?.status === "resolved" ? "resolved" : "open",
+      parentId: item.ancestors?.[item.ancestors.length - 1]?.id,
+      replies: [],
+      textSelection: props.textSelection ?? props.selection ?? "",
+      textSelectionMatchCount: props.textSelectionMatchCount,
+      textSelectionMatchIndex: props.textSelectionMatchIndex,
+    };
+  }
+
+  /**
+   * Get replies to an inline comment (Cloud v2 API).
    *
    * GET /wiki/api/v2/inline-comments/{id}/children
    */
@@ -2122,6 +2336,10 @@ export class ConfluenceClient {
 
   /**
    * Get all comments (footer + inline) for a page.
+   *
+   * On Cloud: fetches both footer and inline comments via v2 API.
+    * On DC/Server: fetches both footer and inline comments via v1 REST API
+    * using a location filter for inline comments.
    */
   async getAllComments(
     pageId: string,
