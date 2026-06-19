@@ -2341,6 +2341,13 @@ function preprocessStorageMacros(storage: string, options?: ConversionOptions): 
     }
   );
 
+  // Remove tables with no <tr> rows to prevent turndown-plugin-gfm crash:
+  // gfm's keep() predicate calls isHeadingRow(node.rows[0]) — when rows[0] is
+  // undefined (empty table), accessing .parentNode throws.
+  storage = storage.replace(/<table[\s\S]*?<\/table>/gi, (match) => {
+    return /<tr[\s>]/i.test(match) ? match : "";
+  });
+
   return storage;
 }
 

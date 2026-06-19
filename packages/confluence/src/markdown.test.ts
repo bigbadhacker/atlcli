@@ -262,6 +262,20 @@ describe("storageToMarkdown", () => {
     expect(md.endsWith("\n")).toBe(true);
     expect(md.endsWith("\n\n")).toBe(false);
   });
+
+  test("does not crash on empty table (no <tr> rows)", () => {
+    // Regression: turndown-plugin-gfm crashes when node.rows[0] is undefined
+    const html = "<p>Before</p><table><tbody></tbody></table><p>After</p>";
+    expect(() => storageToMarkdown(html)).not.toThrow();
+    const md = storageToMarkdown(html);
+    expect(md).toContain("Before");
+    expect(md).toContain("After");
+  });
+
+  test("does not crash on table with no rows inside ac:rich-text-body", () => {
+    const storage = "<ac:rich-text-body><table><tr><td>Key</td><td>Value</td></tr></table></ac:rich-text-body>";
+    expect(() => storageToMarkdown(storage)).not.toThrow();
+  });
 });
 
 describe("normalizeMarkdown", () => {
