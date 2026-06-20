@@ -1018,4 +1018,28 @@ describe("SqliteAdapter", () => {
       await newAdapter.close();
     });
   });
+
+  describe("null-title regression", () => {
+    test("createPageRecord falls back to empty string when title is undefined", () => {
+      const record = createPageRecord({
+        pageId: "p1",
+        path: "page.md",
+        title: undefined as unknown as string,
+        spaceKey: "TEST",
+      });
+      expect(record.title).toBe("");
+    });
+
+    test("upsertPage does not throw NOT NULL constraint when title is undefined", async () => {
+      const record = createPageRecord({
+        pageId: "null-title-page",
+        path: "untitled.md",
+        title: undefined as unknown as string,
+        spaceKey: "GWP",
+      });
+      await adapter.upsertPage(record);
+      const retrieved = await adapter.getPage("null-title-page");
+      expect(retrieved?.title).toBe("");
+    });
+  });
 });

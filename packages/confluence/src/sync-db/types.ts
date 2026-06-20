@@ -407,7 +407,7 @@ export function createPageRecord(
   return {
     pageId: partial.pageId,
     path: partial.path,
-    title: partial.title,
+    title: partial.title ?? "",
     spaceKey: partial.spaceKey,
     version: partial.version ?? 1,
     lastSyncedAt: partial.lastSyncedAt ?? now,

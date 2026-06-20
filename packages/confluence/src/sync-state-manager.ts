@@ -309,7 +309,7 @@ export class SyncStateManager {
     return {
       pageId,
       path: state.path,
-      title: state.title,
+      title: state.title ?? "",
       spaceKey: state.spaceKey,
       version: state.version,
       lastSyncedAt: state.lastSyncedAt,
