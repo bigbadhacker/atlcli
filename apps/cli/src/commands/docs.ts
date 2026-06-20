@@ -1262,6 +1262,7 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
     try {
       // Upsert all pages to sync.db (populates last_modified for stale detection)
       for (const detail of pageDetails) {
+        if (!detail.id) continue; // guard: malformed API response, skip to avoid phantom "undefined" rows
         const computed = pathMap.get(detail.id);
         if (!computed) continue;
 

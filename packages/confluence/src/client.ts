@@ -613,7 +613,8 @@ export class ConfluenceClient {
         break;
       }
 
-      allResults.push(...result.results);
+      // Drop results with no id — malformed API responses that cause phantom DB rows
+      allResults.push(...result.results.filter((r) => r.id));
 
       // Stop if no more results or no next link
       if (result.results.length === 0 || !result.nextLink) break;

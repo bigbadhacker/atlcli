@@ -245,8 +245,8 @@ describe("ConfluenceClient", () => {
           new Response(
             JSON.stringify({
               results: [
-                { content: { id: "1", title: "Page 1" } },
-                { content: { id: "2", title: "Page 2" } },
+                { id: "1", title: "Page 1" },
+                { id: "2", title: "Page 2" },
               ],
             }),
             { status: 200 }
