@@ -224,8 +224,19 @@ export class SqliteAdapter implements SyncDbAdapter {
   }
 
   async upsertPage(page: PageRecord): Promise<void> {
+    if (!page.pageId || page.pageId === "undefined") return; // refuse phantom rows
+
     const db = this.ensureDb();
     const now = new Date().toISOString();
+
+    // Clear any stale row that owns the same path with a different page_id
+    // (prevents UNIQUE constraint failure when a phantom or renamed page held the slot)
+    if (page.path) {
+      db.prepare("DELETE FROM pages WHERE path = ? AND page_id != ?").run(
+        page.path,
+        page.pageId
+      );
+    }
 
     db.prepare(`
       INSERT INTO pages (

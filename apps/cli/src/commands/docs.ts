@@ -601,8 +601,10 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
   // Fetch folder details for potential folder IDs
   if (potentialFolderIds.size > 0) {
     for (const folderId of potentialFolderIds) {
+      if (!folderId) continue; // skip null/undefined ancestor ids
       try {
         const folder = await client.getFolder(folderId);
+        if (!folder.id || folder.id === "undefined") continue; // skip phantom folders
         folders.push(folder);
       } catch {
         // Not a folder or not accessible - skip
@@ -625,6 +627,7 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
             // Found a folder child - fetch full details
             try {
               const folder = await client.getFolder(child.id);
+              if (!folder.id || folder.id === "undefined") continue; // skip phantom folders
               folders.push(folder);
               folderIdSet.add(folder.id);
             } catch {
@@ -650,6 +653,7 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
           if (child.type === "folder" && !folderIdSet.has(child.id)) {
             try {
               const nestedFolder = await client.getFolder(child.id);
+              if (!nestedFolder.id || nestedFolder.id === "undefined") continue; // skip phantom folders
               folders.push(nestedFolder);
               folderIdSet.add(nestedFolder.id);
               newFolders.push(nestedFolder);
