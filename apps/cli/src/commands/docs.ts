@@ -719,8 +719,8 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
   // Build hierarchy info for path computation
   // Include both pages and folders
   const hierarchyPages: PageHierarchyInfo[] = [
-    // Pages
-    ...pageDetails.map((p) => ({
+    // Pages — skip any with a falsy id to avoid a phantom "undefined" path slot
+    ...pageDetails.filter((p) => p.id).map((p) => ({
       id: p.id,
       title: p.title,
       parentId: p.parentId,
@@ -855,6 +855,8 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
   const conversionOptions = buildConversionOptions(dirConfig?.baseUrl);
 
   for (const detail of pageDetails) {
+    if (!detail.id) continue; // guard: malformed API response — no id means no file and no state entry
+
     // Convert storage to markdown, then apply page-specific attachment paths
     const rawMarkdown = storageToMarkdown(detail.storage, conversionOptions);
     const ancestorIds = detail.ancestors.map((a) => a.id);
