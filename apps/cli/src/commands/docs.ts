@@ -923,6 +923,25 @@ async function handlePull(args: string[], flags: Record<string, string | boolean
               pageId: detail.id,
               title: `Skipped: local modifications`,
             });
+            // Still fetch comments even if page content is skipped — comments are independent
+            if (pullComments) {
+              try {
+                const comments = await client.getAllComments(detail.id);
+                if (comments.footerComments.length > 0 || comments.inlineComments.length > 0) {
+                  const commentsPath = getCommentsFilePath(join(outDir, relativePath));
+                  await writeCommentsFile(commentsPath, comments);
+                  commentsPulled++;
+                  if (!opts.json) {
+                    const total = comments.footerComments.length + comments.inlineComments.length;
+                    output(`  Saved ${total} comment(s) to ${basename(commentsPath)}`, opts);
+                  }
+                }
+              } catch {
+                if (!opts.json) {
+                  output(`Warning: Could not fetch comments for ${relativePath}`, opts);
+                }
+              }
+            }
             continue;
           }
         } catch {
