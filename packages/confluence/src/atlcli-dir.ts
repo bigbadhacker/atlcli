@@ -736,8 +736,10 @@ export async function deleteBaseContent(
 /**
  * Convert a page title to a clean filename (slug).
  */
-export function slugifyTitle(title: string): string {
-  return title
+export function slugifyTitle(title: string | null | undefined): string {
+  const normalizedTitle = typeof title === "string" ? title : "";
+
+  return normalizedTitle
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-") // Replace non-alphanumeric with dash
     .replace(/^-+|-+$/g, "") // Trim leading/trailing dashes

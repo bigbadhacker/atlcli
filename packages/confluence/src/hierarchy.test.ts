@@ -118,6 +118,20 @@ describe("hierarchy utilities", () => {
 
       expect(result.relativePath).toBe("page.md");
     });
+
+    test("handles undefined title from API without crashing", () => {
+      const page = {
+        id: "100",
+        title: undefined,
+        parentId: null,
+        ancestors: [],
+      } as unknown as PageHierarchyInfo;
+      const ancestorTitles = new Map([["100", ""]]);
+
+      const result = computeFilePath(page, ancestorTitles);
+
+      expect(result.relativePath).toBe("page.md");
+    });
   });
 
   describe("parseFilePath", () => {

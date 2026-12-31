@@ -120,6 +120,16 @@ export class ConfluenceClient {
   private baseDelayMs = 1000;
   private isCloud: boolean;
 
+  private normalizeTitle(title: unknown, fallbackId?: unknown): string {
+    if (typeof title === "string" && title.trim().length > 0) {
+      return title;
+    }
+    if (fallbackId !== undefined && fallbackId !== null && String(fallbackId).length > 0) {
+      return `Untitled ${String(fallbackId)}`;
+    }
+    return "Untitled";
+  }
+
   constructor(profile: Profile) {
     this.baseUrl = profile.baseUrl.replace(/\/+$/, "");
     this.isCloud = !!profile.cloudId;
@@ -419,7 +429,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id ?? id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -491,7 +501,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id ?? id),
       url: base && webui ? `${base}${webui}` : undefined,
       tinyUrl: base && tinyui ? `${base}${tinyui}` : undefined,
       version: data.version?.number,
@@ -651,7 +661,7 @@ export class ConfluenceClient {
 
     return {
       id: item.id,
-      title: item.title,
+      title: this.normalizeTitle(item.title, item.id),
       url: item._links?.base ? `${item._links.base}${item._links.webui}` : undefined,
       spaceKey: item.space?.key,
       spaceName: item.space?.name,
@@ -701,7 +711,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -733,7 +743,7 @@ export class ConfluenceClient {
     })) as any;
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -768,7 +778,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -839,7 +849,7 @@ export class ConfluenceClient {
 
         results.push({
           id: item.id,
-          title: item.title,
+          title: this.normalizeTitle(item.title, item.id),
           url: item._links?.base ? `${item._links.base}${item._links.webui}` : undefined,
           version: item.version?.number,
           spaceKey: item.space?.key,
@@ -932,7 +942,7 @@ export class ConfluenceClient {
       for (const item of results) {
         children.push({
           id: item.id,
-          title: item.title,
+          title: this.normalizeTitle(item.title, item.id),
           type: item.type === "folder" ? "folder" : item.type === "page" ? "page" : item.type,
           spaceId: item.spaceId,
           parentId: pageId,
@@ -987,7 +997,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -1118,7 +1128,7 @@ export class ConfluenceClient {
     })) as any;
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id ?? id),
       version: data.version?.number ?? 1,
       lastModified: data.history?.lastUpdated?.when,
       spaceKey: data.space?.key,
@@ -1212,7 +1222,7 @@ export class ConfluenceClient {
       for (const item of results) {
         allResults.push({
           id: item.id,
-          title: item.title,
+          title: this.normalizeTitle(item.title, item.id),
           version: item.version?.number ?? 1,
           lastModified: item.version?.createdAt,
           spaceKey,
@@ -1266,7 +1276,7 @@ export class ConfluenceClient {
       for (const item of results) {
         allResults.push({
           id: item.id,
-          title: item.title,
+          title: this.normalizeTitle(item.title, item.id),
           version: item.version?.number ?? 1,
           lastModified: item.history?.lastUpdated?.when,
           spaceKey: item.space?.key,
@@ -1874,7 +1884,7 @@ export class ConfluenceClient {
     const results = Array.isArray(data.results) ? data.results : [];
     return results.map((item: any) => ({
       id: item.id,
-      title: item.title,
+      title: this.normalizeTitle(item.title, item.id),
       version: item.version?.number ?? 1,
       lastModified: item.history?.lastUpdated?.when,
       spaceKey: item.space?.key,
@@ -1941,7 +1951,7 @@ export class ConfluenceClient {
 
     return {
       id: content.id || pageId,
-      title: content.title || data.title,
+      title: this.normalizeTitle(content.title ?? data.title, content.id ?? data.id ?? pageId),
       url: content._links?.base ? `${content._links.base}${content._links.webui}` : undefined,
       version: data.number || version,
       spaceKey: content.space?.key,
@@ -1991,7 +2001,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
       version: data.version?.number,
       spaceKey: data.space?.key,
@@ -2320,7 +2330,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       spaceId: data.spaceId,
       parentId: data.parentId ?? null,
       url: data._links?.webui ? `${this.baseUrl}/wiki${data._links.webui}` : undefined,
@@ -2359,7 +2369,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       spaceId: current.spaceId,
       parentId: current.parentId,
       url: data._links?.base ? `${data._links.base}${data._links.webui}` : undefined,
@@ -2397,7 +2407,7 @@ export class ConfluenceClient {
       for (const item of results) {
         children.push({
           id: item.id,
-          title: item.title,
+          title: this.normalizeTitle(item.title, item.id),
           type: item.type === "folder" ? "folder" : "page",
           spaceId: item.spaceId,
           parentId: folderId,
@@ -2482,7 +2492,7 @@ export class ConfluenceClient {
 
     return {
       id: data.id,
-      title: data.title,
+      title: this.normalizeTitle(data.title, data.id),
       spaceId: data.spaceId,
       parentId: data.parentId ?? null,
       url: data._links?.webui ? `${this.baseUrl}/wiki${data._links.webui}` : undefined,

@@ -261,6 +261,28 @@ describe("ConfluenceClient", () => {
       expect(results.length).toBe(2);
     });
 
+    test("getPageVersion falls back to untitled when API omits title", async () => {
+      globalThis.fetch = mock(() => {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "123",
+              version: { number: 7 },
+              space: { key: "TEST" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+      }) as unknown as typeof fetch;
+
+      const client = new ConfluenceClient(mockProfile);
+      const page = await client.getPageVersion("123");
+
+      expect(page.id).toBe("123");
+      expect(page.title).toBe("Untitled 123");
+      expect(page.version).toBe(7);
+    });
+
     test("createPage sends correct payload", async () => {
       let capturedBody: any;
 
